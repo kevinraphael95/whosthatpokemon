@@ -533,3 +533,32 @@ const Game = (() => {
   document.addEventListener('DOMContentLoaded', init);
   return { newPokemon, check, reveal, hint };
 })();
+
+/* ── ADAPTATION À LA FENÊTRE (desktop) ──────────────────────────
+   La console est dessinée à 1100px de large (voir .dex dans le CSS).
+   On calcule un ratio selon la taille de la fenêtre et on l'applique
+   via la variable CSS --s. Sur mobile (≤ 820px) : pas de scale. */
+(() => {
+  const desktop = window.matchMedia('(min-width: 821px)');
+  let dex = null;
+
+  function fit() {
+    if (!dex) return;
+    if (!desktop.matches) { dex.style.removeProperty('--s'); return; }
+    const s = Math.min((innerWidth - 40) / dex.offsetWidth, (innerHeight - 40) / dex.offsetHeight);
+    dex.style.setProperty('--s', Math.max(0.35, Math.min(1.6, s)).toFixed(3));
+  }
+
+  function start() {
+    dex = document.querySelector('.dex');
+    if (!dex) return;
+    addEventListener('resize', fit);
+    addEventListener('orientationchange', fit);
+    addEventListener('load', fit);
+    if ('ResizeObserver' in window) new ResizeObserver(fit).observe(dex);  /* si la hauteur de la console change */
+    fit();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();

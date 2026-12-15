@@ -14,6 +14,7 @@ const CONFIG = {
     picross: 'https://raw.githubusercontent.com/kevinraphael95/random-useful-stuff/main/pokemonlevelup/pok-mon-picross.mp3',
     bank   : 'https://raw.githubusercontent.com/kevinraphael95/random-useful-stuff/main/pokemonlevelup/pok-mon-bank.mp3',
   },
+  CHALLENGE      : { TIME: 20, LIVES: 3 },   /* mode défi : secondes par Pokémon, vies */
   GRAPHQL: 'https://beta.pokeapi.co/graphql/v1beta',
 };
 
@@ -39,6 +40,12 @@ const T = {
     level: (l) => `NIVEAU ${l}`,
     xp: (x, l) => `${x} / ${CONFIG.LEVEL_THRESHOLD} bonnes réponses avant le niveau ${l + 1}`,
     popupTitle: 'NIVEAU SUPÉRIEUR', popupSub: (l) => `NIVEAU ${l} ATTEINT`,
+    chalOff: 'Activer le mode défi', chalOn: 'Mode défi activé. Revenir au mode normal',
+    timeUp: 'Temps écoulé ! −1 vie', lostLife: 'Raté ! −1 vie', loseLife: 'perd une vie', skipSubChal: 'perd une vie',
+    lives: (n) => `${n} vies restantes`,
+    hudScore: (s, b) => `SCORE ${s} · MAX ${b}`,
+    gameOver: 'GAME OVER', finalScore: (s) => `SCORE : ${s}`, bestScore: (b) => `MEILLEUR : ${b}`, newRecord: 'NOUVEAU RECORD !',
+    retry: 'REJOUER', quit: 'QUITTER',
   },
   en: {
     lab: 'Pokémon name', ph: 'Type the name here…', ask: "Who's that Pokémon?", load: 'Loading…',
@@ -54,6 +61,12 @@ const T = {
     level: (l) => `LEVEL ${l}`,
     xp: (x, l) => `${x} / ${CONFIG.LEVEL_THRESHOLD} correct answers to level ${l + 1}`,
     popupTitle: 'LEVEL UP', popupSub: (l) => `LEVEL ${l} REACHED`,
+    chalOff: 'Start challenge mode', chalOn: 'Challenge mode on. Back to normal mode',
+    timeUp: "Time's up! −1 life", lostLife: 'Missed! −1 life', loseLife: 'costs a life', skipSubChal: 'costs a life',
+    lives: (n) => `${n} lives left`,
+    hudScore: (s, b) => `SCORE ${s} · BEST ${b}`,
+    gameOver: 'GAME OVER', finalScore: (s) => `SCORE: ${s}`, bestScore: (b) => `BEST: ${b}`, newRecord: 'NEW RECORD!',
+    retry: 'RETRY', quit: 'QUIT',
   },
 };
 
@@ -214,6 +227,8 @@ const Game = (() => {
   let names = { fr: [], en: [] }, matches = [], sel = -1;
   let bannerState = ['info', '❔', 'ask'];
   let levelupTimer = null, pendingLevelUp = false;
+  let challenge = { on: false, lives: 0, score: 0 }, chalBest = 0;
+  let roundId = 0, timerId = null, chalStart = 0;
 
   const t = () => T[lang];
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -244,6 +259,7 @@ const Game = (() => {
       muted: Sfx.isMuted(),
       lastPokemonId: current?.data?.id ?? lastPokemonId,
       wasRevealed: revealed,
+      best: chalBest,
     });
   }
 
@@ -254,6 +270,7 @@ const Game = (() => {
     ok = s.correct || 0;  ko = s.wrong || 0; streak = s.streak || 0;
     lastPokemonId = s.lastPokemonId || null;
     wasRevealed   = s.wasRevealed || false;
+    chalBest      = s.best || 0;
     if (s.muted) Sfx.setMuted(true);
   }
 
@@ -292,7 +309,7 @@ const Game = (() => {
   function renderSkip() {
     const b = $('btn-skip');
     $('skip-label').textContent = revealed ? t().next : t().skip;
-    $('skip-sub').textContent   = revealed ? t().nextSub : t().skipSub;
+    $('skip-sub').textContent   = revealed ? t().nextSub : (challenge.on ? t().skipSubChal : t().skipSub);
     b.classList.toggle('go', revealed);
   }
 
@@ -309,11 +326,19 @@ const Game = (() => {
     mb.setAttribute('aria-pressed', !muted);
     mb.setAttribute('aria-label', muted ? t().soundOff : t().soundOn);
     mb.title = muted ? t().soundOff : t().soundOn;
+
+    const cb = $('btn-challenge');
+    cb.classList.toggle('active', challenge.on);
+    cb.setAttribute('aria-pressed', challenge.on);
+    cb.setAttribute('aria-label', challenge.on ? t().chalOn : t().chalOff);
+    cb.title = challenge.on ? t().chalOn : t().chalOff;
   }
 
   function renderTexts() {
     document.querySelectorAll('[data-t]').forEach(el => { el.innerHTML = t()[el.dataset.t]; });
     $('guess-input').placeholder = t().ph;
+    if (challenge.on) document.querySelector('#btn-reveal small').textContent = t().loseLife;
+    renderHud();
     renderHintCost();
     document.documentElement.lang = lang;
     renderSettings();
@@ -376,8 +401,96 @@ const Game = (() => {
     if (revealed) $('btn-skip').focus({ preventScroll: true });
   }
 
+  /* ── MODE DÉFI ── */
+  function renderHud() {
+    const max = CONFIG.CHALLENGE.LIVES, lives = Math.max(0, challenge.lives);
+    $('hearts').textContent = '❤️'.repeat(lives) + '🖤'.repeat(max - lives);
+    $('hearts').setAttribute('aria-label', t().lives(lives));
+    $('hud-score').textContent = t().hudScore(challenge.score, Math.max(chalBest, challenge.score));
+  }
+
+  function renderTimer(left) {
+    $('hud-time').textContent = Math.ceil(left);
+    $('hud-fill').style.width = `${(left / CONFIG.CHALLENGE.TIME) * 100}%`;
+    $('hud-bar').classList.toggle('low', left <= 5);
+  }
+
+  function stopTimer() { clearInterval(timerId); timerId = null; }
+
+  function startTimer() {
+    stopTimer();
+    chalStart = performance.now();
+    renderTimer(CONFIG.CHALLENGE.TIME);
+    timerId = setInterval(() => {
+      const left = CONFIG.CHALLENGE.TIME - (performance.now() - chalStart) / 1000;
+      if (left <= 0) { renderTimer(0); timeUp(); } else renderTimer(left);
+    }, 100);
+  }
+
+  function timeUp() {
+    if (!challenge.on || revealed || !current) return;
+    stopTimer();
+    Sfx.play('wrong');
+    banner('ko', '⏰', 'timeUp');
+    endRound(false);
+  }
+
+  /* Après chaque manche du défi : on enlève une vie si raté, puis suivant (ou game over) tout seul */
+  function afterChallengeRound(correct, cryDone) {
+    const id = roundId;
+    if (!correct) { challenge.lives--; renderHud(); }
+    const over = challenge.lives <= 0;
+    Promise.all([cryDone, sleep(correct ? 900 : 2200)]).then(() => {
+      if (!challenge.on || id !== roundId) return;   /* le joueur a déjà cliqué sur « Suivant » */
+      if (over) gameOver(); else newPokemon();
+    });
+  }
+
+  function gameOver() {
+    stopTimer();
+    const record = challenge.score > chalBest;
+    if (record) chalBest = challenge.score;
+    persist();
+    Sfx.play('wrong');
+    $('gameover-title').textContent = t().gameOver;
+    $('gameover-score').textContent = t().finalScore(challenge.score);
+    $('gameover-best').textContent  = record ? t().newRecord : t().bestScore(chalBest);
+    $('gameover-retry').textContent = t().retry;
+    $('gameover-quit').textContent  = t().quit;
+    renderHud();
+    $('gameover').classList.add('show');
+    $('gameover-retry').focus();
+  }
+  function hideGameOver() { $('gameover').classList.remove('show'); }
+
+  function applyMode() {
+    $('screen').classList.toggle('chal', challenge.on);
+    $('hud').hidden = !challenge.on;
+    renderTexts();
+  }
+
+  function startChallenge() {
+    challenge = { on: true, lives: CONFIG.CHALLENGE.LIVES, score: 0 };
+    hideGameOver();
+    Sfx.play('ui');
+    applyMode();
+    newPokemon();
+  }
+
+  function quitChallenge() {
+    stopTimer(); roundId++;
+    challenge.on = false;
+    hideGameOver();
+    Sfx.play('ui');
+    applyMode();
+    newPokemon();
+  }
+
+  function toggleChallenge() { challenge.on ? quitChallenge() : startChallenge(); }
+
   /* ── Fin de manche ── */
   function endRound(correct) {
+    stopTimer();
     revealed = true;
     $('screen').classList.add('revealed');
     if (correct) $('screen').classList.add('flash');
@@ -390,12 +503,14 @@ const Game = (() => {
     const cryDone = Sfx.playCry(cries?.latest || cries?.legacy);
     if (pendingLevelUp) { pendingLevelUp = false; cryDone.then(levelUp); }
     if (!$('levelup').classList.contains('show')) $('btn-skip').focus({ preventScroll: true });
+    if (challenge.on) afterChallengeRound(correct, cryDone);
   }
 
   /* ── Nouveau Pokémon ── */
   async function newPokemon() {
     if (loading) return;
     loading = true;
+    roundId++; stopTimer();
     hintStep = 0;
     const screen = $('screen');
     screen.classList.add('loading');   /* 'revealed' reste le temps du fondu */
@@ -425,6 +540,7 @@ const Game = (() => {
       renderName(); renderSkip(); renderTexts();
       persist();
       prefetchNext();
+      if (challenge.on) startTimer();
       if (!('ontouchstart' in window)) $('guess-input').focus({ preventScroll: true });
     } catch (err) {
       console.error('newPokemon error:', err);
@@ -449,11 +565,12 @@ const Game = (() => {
 
     const n = getNames();
     if (normalize(guess) === normalize(n.en) || normalize(guess) === normalize(n.fr)) {
-      ok++; streak++; addXP();
+      if (challenge.on) { challenge.score++; renderHud(); }   /* le défi ne touche pas aux stats du mode normal */
+      else { ok++; streak++; addXP(); }
       banner('ok', '✔', 'good');
       endRound(true);
     } else {
-      ko++; streak = 0;
+      if (!challenge.on) { ko++; streak = 0; }   /* en défi, une faute ne coûte pas de vie */
       Sfx.play('wrong');
       banner('ko', '✖', 'bad');
       input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake', 'wrong');
@@ -474,14 +591,18 @@ const Game = (() => {
 
   function reveal() {
     if (!current || revealed) return;
-    ko++; streak = 0;
-    banner('info', '👁', 'done');
+    if (challenge.on) banner('ko', '💔', 'lostLife');
+    else { ko++; streak = 0; banner('info', '👁', 'done'); }
     endRound(false);
   }
 
   /* « Passer » avant la fin de manche, « Suivant » après : même bouton */
   function skipOrNext() {
     if (loading) return;
+    if (challenge.on) {
+      if (challenge.lives <= 0) return;   /* game over en cours */
+      if (!revealed) return reveal();     /* « Passer » = perdre une vie */
+    }
     Sfx.play('newmon');
     newPokemon();
   }
@@ -515,6 +636,9 @@ const Game = (() => {
     $('btn-lang').addEventListener('click', toggleLang);
     $('btn-mute').addEventListener('click', toggleMute);
     $('levelup-ok').addEventListener('click', hideLevelUp);
+    $('btn-challenge').addEventListener('click', toggleChallenge);
+    $('gameover-retry').addEventListener('click', startChallenge);
+    $('gameover-quit').addEventListener('click', quitChallenge);
 
     const input = $('guess-input');
     input.addEventListener('input', () => { input.classList.remove('wrong'); openSugg(); });

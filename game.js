@@ -9,7 +9,7 @@ const CONFIG = {
   MASTER_VOLUME  : 0.95,
   SAVE_KEY       : 'wtp_save',
   LEVELUP_HIDE   : 6000,
-  HINT_STEPS     : [1, 3, 5],
+  HINT_RATIOS    : [0.2, 0.4, 0.6],   /* part du nom révélée à chaque indice (jamais le nom entier) */
   LEVELUP_SOUNDS : {
     picross: 'https://raw.githubusercontent.com/kevinraphael95/random-useful-stuff/main/pokemonlevelup/pok-mon-picross.mp3',
     bank   : 'https://raw.githubusercontent.com/kevinraphael95/random-useful-stuff/main/pokemonlevelup/pok-mon-bank.mp3',
@@ -29,7 +29,7 @@ const T = {
     lab: 'Nom du Pokémon', ph: 'Écris le nom ici…', ask: 'Qui est ce Pokémon ?', load: 'Chargement…',
     guess: 'Valider ✓', hint: '💡 Indice', reveal: '👁 Voir la réponse', revealSub: 'compte comme raté',
     skip: '⏭ Passer', skipSub: 'sans pénalité', next: '▶ Suivant', nextSub: 'nouveau Pokémon',
-    hintSteps: ['1ʳᵉ lettre', '3 premières lettres', '5 premières lettres'],
+    hintStep: (k) => k === 1 ? '1ʳᵉ lettre' : `${k} premières lettres`,
     lblOk: 'Trouvés', lblKo: 'Ratés', lblStreak: 'Série',
     langLabel: 'Langue : français. Passer en anglais',
     soundOn: 'Son activé. Couper le son', soundOff: 'Son coupé. Activer le son',
@@ -44,7 +44,7 @@ const T = {
     lab: 'Pokémon name', ph: 'Type the name here…', ask: "Who's that Pokémon?", load: 'Loading…',
     guess: 'Submit ✓', hint: '💡 Hint', reveal: '👁 Show answer', revealSub: 'counts as a miss',
     skip: '⏭ Skip', skipSub: 'no penalty', next: '▶ Next', nextSub: 'new Pokémon',
-    hintSteps: ['1st letter', 'First 3 letters', 'First 5 letters'],
+    hintStep: (k) => k === 1 ? '1st letter' : `First ${k} letters`,
     lblOk: 'Found', lblKo: 'Missed', lblStreak: 'Streak',
     langLabel: 'Language: English. Switch to French',
     soundOn: 'Sound on. Mute', soundOff: 'Sound off. Turn on',
@@ -221,6 +221,16 @@ const Game = (() => {
   }
   const currentName = () => getNames()[lang];
 
+  /* Indices adaptés à la longueur du nom : toujours au moins 1 lettre cachée */
+  const hintCount = () => current ? Math.max(0, Math.min(CONFIG.HINT_RATIOS.length, [...currentName()].length - 1)) : 0;
+  const hintLen = (step) => {
+    const n = [...currentName()].length;
+    return Math.min(n - 1, Math.max(step, Math.round(n * CONFIG.HINT_RATIOS[step - 1])));
+  };
+  const renderHintCost = () => {
+    $('hint-cost').textContent = hintStep >= hintCount() ? '—' : t().hintStep(hintLen(hintStep + 1));
+  };
+
   /* ── Sauvegarde ── */
   function persist() {
     Storage.save({
@@ -257,7 +267,7 @@ const Game = (() => {
     const el = $('lcd-name');
     el.classList.toggle('hidden', !revealed);
     if (!current) { el.textContent = '_ _ _'; return; }
-    const n = currentName(), shown = hintStep ? CONFIG.HINT_STEPS[hintStep - 1] : 0;
+    const n = currentName(), shown = hintStep ? hintLen(Math.min(hintStep, hintCount())) : 0;
     el.textContent = revealed
       ? n.toUpperCase()
       : [...n].map((c, i) => (c === ' ' || c === '-') ? c : (i < shown ? c.toUpperCase() : '_')).join('');
@@ -298,7 +308,7 @@ const Game = (() => {
   function renderTexts() {
     document.querySelectorAll('[data-t]').forEach(el => { el.innerHTML = t()[el.dataset.t]; });
     $('guess-input').placeholder = t().ph;
-    $('hint-cost').textContent = hintStep >= CONFIG.HINT_STEPS.length ? '—' : t().hintSteps[hintStep];
+    renderHintCost();
     document.documentElement.lang = lang;
     renderSettings();
     banner(...bannerState);
@@ -446,12 +456,12 @@ const Game = (() => {
   }
 
   function hint() {
-    if (!current || revealed || hintStep >= CONFIG.HINT_STEPS.length) return;
+    if (!current || revealed || hintStep >= hintCount()) return;
     Sfx.play('hint');
     hintStep++;
-    const start = currentName().slice(0, CONFIG.HINT_STEPS[hintStep - 1]).toUpperCase();
+    const start = [...currentName()].slice(0, hintLen(hintStep)).join('').toUpperCase();
     banner('info', '💡', 'hintTxt', ` ${start}…`);
-    $('hint-cost').textContent = hintStep >= CONFIG.HINT_STEPS.length ? '—' : t().hintSteps[hintStep];
+    renderHintCost();
     renderName();
   }
 

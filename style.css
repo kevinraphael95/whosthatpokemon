@@ -147,6 +147,7 @@ button, input { font: inherit; }
 .icon-btn svg { width: 28px; height: 19px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .4); }
 .icon-btn .snd { font-size: 1.35rem; line-height: 1; }
 .icon-btn.off { background: rgba(0, 0, 0, .55); }
+.vol { width: 110px; align-self: center; accent-color: #ffd600; cursor: pointer; }
 .icon-btn.active { background: rgba(255, 214, 0, .35); box-shadow: 0 0 0 2px #ffd600, 0 3px 0 rgba(0, 0, 0, .4); }
 .icon-btn.off .snd { opacity: .45; }
 
@@ -283,6 +284,7 @@ kbd { background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .4);
   .right::before { content: none; }
   .right > .settings { position: absolute; top: 10px; right: 12px; z-index: 6; gap: 8px; }
   .icon-btn { width: 44px; height: 44px; }
+  .vol { display: none; }   /* sur téléphone, on utilise les boutons de volume de l'appareil */
 
   .lcd { padding: 8px 12px; gap: 6px; border-width: 3px; }
   .lcd-name { font-size: 1.25rem; min-height: 1.9rem; line-height: 1.9rem; letter-spacing: 2px; }

@@ -7,6 +7,7 @@ const CONFIG = {
   MAX_POKEMON_ID : 1025,
   LEVEL_THRESHOLD: 50,
   MASTER_VOLUME  : 0.95,
+  CRY_VOLUME     : 0.5,    /* niveau de base des cris (× curseur de volume) */
   SAVE_KEY       : 'wtp_save',
   LEVELUP_HIDE   : 6000,
   HINT_RATIOS    : [0.2, 0.4, 0.6],   /* part du nom révélée à chaque indice (jamais le nom entier) */
@@ -46,6 +47,7 @@ const T = {
     hudScore: (s, b) => `SCORE ${s} · MAX ${b}`,
     gameOver: 'GAME OVER', finalScore: (s) => `SCORE : ${s}`, bestScore: (b) => `MEILLEUR : ${b}`, newRecord: 'NOUVEAU RECORD !',
     retry: 'REJOUER', quit: 'QUITTER',
+    volume: 'Volume',
   },
   en: {
     lab: 'Pokémon name', ph: 'Type the name here…', ask: "Who's that Pokémon?", load: 'Loading…',
@@ -67,6 +69,7 @@ const T = {
     hudScore: (s, b) => `SCORE ${s} · BEST ${b}`,
     gameOver: 'GAME OVER', finalScore: (s) => `SCORE: ${s}`, bestScore: (b) => `BEST: ${b}`, newRecord: 'NEW RECORD!',
     retry: 'RETRY', quit: 'QUIT',
+    volume: 'Volume',
   },
 };
 
@@ -135,7 +138,7 @@ const Api = (() => {
 
 /* ── SONS ───────────────────────────────────────────────────── */
 const Sfx = (() => {
-  let actx = null, muted = false;
+  let actx = null, muted = false, vol = 1;   /* vol = curseur de volume, 0 à 1 */
   const buffers = {};
   const ctx = () => {
     actx ??= new (window.AudioContext || window.webkitAudioContext)();
@@ -155,7 +158,7 @@ const Sfx = (() => {
   };
 
   function play(name) {
-    if (muted) return;
+    if (muted || vol <= 0) return;
     try {
       const c = ctx(), now = c.currentTime;
       SOUNDS[name].forEach(({ type, f, f2, t, d, v }) => {
@@ -163,7 +166,7 @@ const Sfx = (() => {
         osc.type = type;
         osc.frequency.setValueAtTime(f, s);
         if (f2) osc.frequency.exponentialRampToValueAtTime(f2, s + d);
-        gain.gain.setValueAtTime(CONFIG.MASTER_VOLUME * v, s);
+        gain.gain.setValueAtTime(CONFIG.MASTER_VOLUME * v * vol, s);
         gain.gain.exponentialRampToValueAtTime(0.001, s + d);
         osc.connect(gain); gain.connect(c.destination);
         osc.start(s); osc.stop(s + d);
@@ -181,11 +184,11 @@ const Sfx = (() => {
   }
 
   function playLevelUp() {
-    if (muted) return;
+    if (muted || vol <= 0) return;
     const buf = buffers[Math.random() < 0.99 ? 'picross' : 'bank'];
     if (!buf) return play('levelup');
     const c = ctx(), src = c.createBufferSource(), gain = c.createGain();
-    gain.gain.value = 0.6;
+    gain.gain.value = 0.6 * vol;
     src.buffer = buf; src.connect(gain); gain.connect(c.destination); src.start(0);
   }
 
@@ -194,11 +197,11 @@ const Sfx = (() => {
   function playCry(url) {
     /* la promesse se résout quand le cri est fini (ou tout de suite s'il n'y a rien à jouer) */
     return new Promise((resolve) => {
-      if (muted || !url) return resolve();
+      if (muted || vol <= 0 || !url) return resolve();
       try {
         if (cryAudio) cryAudio.pause();
         const a = cryAudio = new Audio(url);
-        a.volume = Math.min(1, CONFIG.MASTER_VOLUME);
+        a.volume = Math.min(1, CONFIG.CRY_VOLUME * vol);
         a.addEventListener('ended', resolve, { once: true });
         a.addEventListener('error', resolve, { once: true });
         setTimeout(resolve, 3000);   /* sécurité si l'événement « ended » n'arrive jamais */
@@ -210,6 +213,8 @@ const Sfx = (() => {
   return {
     play, preload, playLevelUp, playCry,
     setMuted: (v) => { muted = v; },
+    setVolume: (v) => { vol = Math.max(0, Math.min(1, v)); if (cryAudio) cryAudio.volume = Math.min(1, CONFIG.CRY_VOLUME * vol); },
+    getVolume: () => vol,
     isMuted : () => muted,
   };
 })();
@@ -260,6 +265,7 @@ const Game = (() => {
       lastPokemonId: current?.data?.id ?? lastPokemonId,
       wasRevealed: revealed,
       best: chalBest,
+      volume: Sfx.getVolume(),
     });
   }
 
@@ -271,6 +277,7 @@ const Game = (() => {
     lastPokemonId = s.lastPokemonId || null;
     wasRevealed   = s.wasRevealed || false;
     chalBest      = s.best || 0;
+    if (typeof s.volume === 'number') Sfx.setVolume(s.volume);
     if (s.muted) Sfx.setMuted(true);
   }
 
@@ -332,6 +339,11 @@ const Game = (() => {
     cb.setAttribute('aria-pressed', challenge.on);
     cb.setAttribute('aria-label', challenge.on ? t().chalOn : t().chalOff);
     cb.title = challenge.on ? t().chalOn : t().chalOff;
+
+    const vs = $('vol');
+    vs.value = Math.round(Sfx.getVolume() * 100);
+    vs.setAttribute('aria-label', t().volume);
+    vs.title = t().volume;
   }
 
   function renderTexts() {
@@ -639,6 +651,8 @@ const Game = (() => {
     $('btn-challenge').addEventListener('click', toggleChallenge);
     $('gameover-retry').addEventListener('click', startChallenge);
     $('gameover-quit').addEventListener('click', quitChallenge);
+    $('vol').addEventListener('input', (e) => Sfx.setVolume(e.target.value / 100));
+    $('vol').addEventListener('change', () => { Sfx.play('ui'); persist(); });   /* petit bip pour entendre le niveau */
 
     const input = $('guess-input');
     input.addEventListener('input', () => { input.classList.remove('wrong'); openSugg(); });

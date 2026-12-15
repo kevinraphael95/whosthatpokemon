@@ -176,8 +176,20 @@ const Sfx = (() => {
     src.buffer = buf; src.connect(gain); gain.connect(c.destination); src.start(0);
   }
 
+  /* Cri du Pokémon (fichier audio fourni par PokéAPI) */
+  let cryAudio = null;
+  function playCry(url) {
+    if (muted || !url) return;
+    try {
+      if (cryAudio) cryAudio.pause();
+      cryAudio = new Audio(url);
+      cryAudio.volume = Math.min(1, CONFIG.MASTER_VOLUME);
+      cryAudio.play().catch(() => {});
+    } catch (e) { console.warn('Cry error:', e); }
+  }
+
   return {
-    play, preload, playLevelUp,
+    play, preload, playLevelUp, playCry,
     setMuted: (v) => { muted = v; },
     isMuted : () => muted,
   };
@@ -358,6 +370,8 @@ const Game = (() => {
     closeSugg();
     renderName(); renderSkip(); renderStats();
     persist();
+    const cries = current?.data?.cries;
+    Sfx.playCry(cries?.latest || cries?.legacy);
     if (!$('levelup').classList.contains('show')) $('btn-skip').focus({ preventScroll: true });
   }
 
@@ -419,7 +433,6 @@ const Game = (() => {
     const n = getNames();
     if (normalize(guess) === normalize(n.en) || normalize(guess) === normalize(n.fr)) {
       ok++; streak++; addXP();
-      Sfx.play('correct');
       banner('ok', '✔', 'good');
       endRound(true);
     } else {
@@ -445,7 +458,6 @@ const Game = (() => {
   function reveal() {
     if (!current || revealed) return;
     ko++; streak = 0;
-    Sfx.play('reveal');
     banner('info', '👁', 'done');
     endRound(false);
   }
@@ -546,7 +558,7 @@ const Game = (() => {
     if (!dex) return;
     if (!desktop.matches) { dex.style.removeProperty('--s'); return; }
     const s = Math.min((innerWidth - 40) / dex.offsetWidth, (innerHeight - 40) / dex.offsetHeight);
-    dex.style.setProperty('--s', Math.max(0.35, Math.min(1.6, s)).toFixed(3));
+    dex.style.setProperty('--s', Math.max(0.05, s).toFixed(3));
   }
 
   function start() {

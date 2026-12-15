@@ -30,6 +30,17 @@
       <span class="corner bl" aria-hidden="true"></span>
       <span class="corner br" aria-hidden="true"></span>
       <span class="qmark" aria-hidden="true">?</span>
+
+      <!-- Mode défi : vies, score et chrono -->
+      <div class="hud" id="hud" hidden>
+        <div class="hud-row">
+          <span class="hearts" id="hearts" role="img"></span>
+          <span class="hud-time" id="hud-time" aria-hidden="true"></span>
+          <span class="hud-score" id="hud-score"></span>
+        </div>
+        <div class="hud-bar" id="hud-bar" aria-hidden="true"><div id="hud-fill"></div></div>
+      </div>
+
       <img id="pokemon-img" alt="Silhouette d'un Pokémon à deviner" />
     </div>
 
@@ -51,8 +62,9 @@
   <!-- Droite : jouer -->
   <section class="right" aria-label="Jouer">
 
-    <!-- Réglages : drapeau de la langue actuelle + son -->
+    <!-- Réglages : mode défi + drapeau de la langue actuelle + son -->
     <div class="settings" role="group" aria-label="Réglages">
+      <button class="icon-btn" id="btn-challenge" type="button" aria-pressed="false"><span class="snd">⏱️</span></button>
       <button class="icon-btn" id="btn-lang" type="button"></button>
       <button class="icon-btn" id="btn-mute" type="button" aria-pressed="true"><span class="snd">🔊</span></button>
     </div>
@@ -112,6 +124,17 @@
     <div class="levelup__title" id="levelup-title"></div>
     <div class="levelup__sub" id="levelup-sub"></div>
     <button class="levelup__ok" id="levelup-ok">OK</button>
+  </div>
+</div>
+
+<!-- Popup fin du mode défi -->
+<div class="levelup" id="gameover" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+  <div class="levelup__box">
+    <div class="levelup__title" id="gameover-title"></div>
+    <div class="levelup__sub" id="gameover-score"></div>
+    <div class="levelup__sub" id="gameover-best"></div>
+    <button class="levelup__ok" id="gameover-retry"></button>
+    <button class="levelup__ok alt" id="gameover-quit"></button>
   </div>
 </div>
 

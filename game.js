@@ -179,13 +179,19 @@ const Sfx = (() => {
   /* Cri du Pokémon (fichier audio fourni par PokéAPI) */
   let cryAudio = null;
   function playCry(url) {
-    if (muted || !url) return;
-    try {
-      if (cryAudio) cryAudio.pause();
-      cryAudio = new Audio(url);
-      cryAudio.volume = Math.min(1, CONFIG.MASTER_VOLUME);
-      cryAudio.play().catch(() => {});
-    } catch (e) { console.warn('Cry error:', e); }
+    /* la promesse se résout quand le cri est fini (ou tout de suite s'il n'y a rien à jouer) */
+    return new Promise((resolve) => {
+      if (muted || !url) return resolve();
+      try {
+        if (cryAudio) cryAudio.pause();
+        const a = cryAudio = new Audio(url);
+        a.volume = Math.min(1, CONFIG.MASTER_VOLUME);
+        a.addEventListener('ended', resolve, { once: true });
+        a.addEventListener('error', resolve, { once: true });
+        setTimeout(resolve, 3000);   /* sécurité si l'événement « ended » n'arrive jamais */
+        a.play().catch(resolve);
+      } catch (e) { console.warn('Cry error:', e); resolve(); }
+    });
   }
 
   return {
@@ -207,7 +213,7 @@ const Game = (() => {
   let lastPokemonId = null, wasRevealed = false;
   let names = { fr: [], en: [] }, matches = [], sel = -1;
   let bannerState = ['info', '❔', 'ask'];
-  let levelupTimer = null;
+  let levelupTimer = null, pendingLevelUp = false;
 
   const t = () => T[lang];
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -349,7 +355,7 @@ const Game = (() => {
   /* ── XP / niveau ── */
   function addXP() {
     xp++;
-    if (xp >= CONFIG.LEVEL_THRESHOLD) { xp = 0; level++; levelUp(); }
+    if (xp >= CONFIG.LEVEL_THRESHOLD) { xp = 0; level++; pendingLevelUp = true; }   /* le popup s'affiche après le cri, dans endRound */
   }
   function levelUp() {
     Sfx.playLevelUp();
@@ -381,7 +387,8 @@ const Game = (() => {
     renderName(); renderSkip(); renderStats();
     persist();
     const cries = current?.data?.cries;
-    Sfx.playCry(cries?.latest || cries?.legacy);
+    const cryDone = Sfx.playCry(cries?.latest || cries?.legacy);
+    if (pendingLevelUp) { pendingLevelUp = false; cryDone.then(levelUp); }
     if (!$('levelup').classList.contains('show')) $('btn-skip').focus({ preventScroll: true });
   }
 

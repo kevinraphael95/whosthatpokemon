@@ -147,6 +147,7 @@ button, input { font: inherit; }
 .icon-btn svg { width: 28px; height: 19px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .4); }
 .icon-btn .snd { font-size: 1.35rem; line-height: 1; }
 .icon-btn.off { background: rgba(0, 0, 0, .55); }
+.icon-btn.active { background: rgba(255, 214, 0, .35); box-shadow: 0 0 0 2px #ffd600, 0 3px 0 rgba(0, 0, 0, .4); }
 .icon-btn.off .snd { opacity: .45; }
 
 /* ── Petit écran : nom, niveau, stats (scanlines) ── */
@@ -224,6 +225,20 @@ kbd { background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .4);
 .levelup__ok { position: relative; z-index: 4; font-family: var(--pixel); font-size: .8rem; background: linear-gradient(#ffd54f, #f9a825); color: #1a1000; border: 0; cursor: pointer; padding: 14px 32px; min-height: 48px; border-radius: 8px; box-shadow: 0 4px 0 #7a4f00; }
 .levelup__ok:active { transform: translateY(2px); box-shadow: 0 2px 0 #7a4f00; }
 
+/* ── Mode défi : vies, score, chrono sur l'écran ── */
+.screen.chal { padding-top: 46px; }
+.screen.chal .qmark { opacity: 0; }
+.hud { position: absolute; top: 12px; left: 16px; right: 16px; z-index: 5; display: grid; gap: 6px; color: var(--lcd-ink); pointer-events: none; }
+.hud[hidden] { display: none; }
+.hud-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-family: var(--pixel); font-size: .7rem; }
+.hearts { font-family: var(--ui); font-size: 1.15rem; letter-spacing: 2px; white-space: nowrap; }
+.hud-time { font-size: 1.1rem; }
+.hud-score { white-space: nowrap; }
+.hud-bar { height: 8px; border-radius: 4px; background: rgba(13, 32, 0, .25); overflow: hidden; }
+.hud-bar > div { height: 100%; width: 100%; background: linear-gradient(90deg, var(--lcd-mid), var(--lcd-glow)); transition: width .1s linear; }
+.hud-bar.low > div { background: linear-gradient(90deg, #8d0000, #ef5350); }
+.levelup__ok.alt { background: linear-gradient(#e0e0e0, #9e9e9e); box-shadow: 0 4px 0 #4a4a4a; }
+
 /* ============================================================
    MOBILE ≤ 820px — tout tient sans scroller
    - pas de scale : la console prend toute la largeur
@@ -242,7 +257,7 @@ kbd { background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .4);
   .left { border-radius: 0; border: 0; box-shadow: none; padding: 12px 14px 8px; gap: 10px; background: linear-gradient(180deg, var(--red-1), var(--red-2)); }
   .left::before { width: 100px; height: 40px; border-radius: 0 0 36px 0; }
   .left::after { content: none; }
-  .top { gap: 10px; padding-right: 104px; }
+  .top { gap: 10px; padding-right: 150px; }
   .lens { width: 42px; }
   .dots i { width: 10px; height: 10px; }
   .logo { max-height: 40px; }
@@ -250,6 +265,10 @@ kbd { background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .4);
   .screen { flex: none; min-height: 0; height: clamp(200px, 32dvh, 270px); padding-bottom: 46px; border-radius: 20px; }
   .screen img { max-height: 92%; max-width: 72%; }
   .qmark { font-size: 1.1rem; top: 10px; right: 14px; }
+  .screen.chal { padding-top: 40px; }
+  .hud { top: 8px; left: 12px; right: 12px; gap: 4px; }
+  .hud-row { font-size: .6rem; }
+  .hearts { font-size: 1rem; }
 
   /* bandeau posé sur le bas de l'écran */
   .left > .banner {

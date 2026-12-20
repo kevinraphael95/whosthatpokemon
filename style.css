@@ -227,7 +227,7 @@ kbd { background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .4);
 .levelup__ok:active { transform: translateY(2px); box-shadow: 0 2px 0 #7a4f00; }
 
 /* ── Mode défi : vies, score, chrono sur l'écran ── */
-.screen.chal { padding-top: 46px; }
+/* Pas de padding-top : le HUD flotte par-dessus l'image sans la décaler */
 .screen.chal .qmark { opacity: 0; }
 .hud { position: absolute; top: 12px; left: 16px; right: 16px; z-index: 5; display: grid; gap: 6px; color: var(--lcd-ink); pointer-events: none; }
 .hud[hidden] { display: none; }
@@ -266,10 +266,15 @@ kbd { background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .4);
   .screen { flex: none; min-height: 0; height: clamp(200px, 32dvh, 270px); padding-bottom: 46px; border-radius: 20px; }
   .screen img { max-height: 92%; max-width: 72%; }
   .qmark { font-size: 1.1rem; top: 10px; right: 14px; }
-  .screen.chal { padding-top: 40px; }
-  .hud { top: 8px; left: 12px; right: 12px; gap: 4px; }
-  .hud-row { font-size: .6rem; }
-  .hearts { font-size: 1rem; }
+
+  /* Mode défi sur mobile : le HUD flotte, l'image garde sa place */
+  .screen.chal { padding-top: 0; }
+  .screen.chal img { max-height: 78%; margin-top: 20px; }   /* léger décalage pour ne pas passer sous le HUD */
+  .hud { top: 6px; left: 10px; right: 10px; gap: 3px; }
+  .hud-row { font-size: .55rem; }
+  .hearts { font-size: .9rem; letter-spacing: 1px; }
+  .hud-time { font-size: .95rem; }
+  .hud-bar { height: 6px; }
 
   /* bandeau posé sur le bas de l'écran */
   .left > .banner {
@@ -314,6 +319,11 @@ kbd { background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .4);
   .lens { width: 34px; }
   .logo { max-height: 30px; }
   .screen { height: calc(100dvh - 60px); min-height: 0; padding-bottom: 40px; }
+  .screen.chal { padding-top: 0; }
+  .screen.chal img { max-height: 74%; margin-top: 14px; }
+  .hud { top: 4px; left: 8px; right: 8px; gap: 2px; }
+  .hud-row { font-size: .5rem; }
+  .hearts { font-size: .8rem; }
   .left > .banner { left: 16px; right: 16px; bottom: 12px; }
   .right { padding: 8px 12px 10px; gap: 6px; }
   .right > .settings { position: static; align-self: flex-end; }

@@ -2,7 +2,7 @@
    WHO'S THAT POKÉMON — game.js
    ============================================================ */
 
-/* ── CONFIG ─────────────────────────────────────────────────── */
+/* == CONFIG =================================================== */
 const CONFIG = {
   MAX_POKEMON_ID : 1025,
   LEVEL_THRESHOLD: 50,
@@ -19,13 +19,13 @@ const CONFIG = {
   GRAPHQL: 'https://beta.pokeapi.co/graphql/v1beta',
 };
 
-/* ── DRAPEAUX (SVG : les emojis drapeaux ne s'affichent pas sous Windows) ── */
+/* == DRAPEAUX (SVG : les emojis drapeaux ne s'affichent pas sous Windows) == */
 const FLAGS = {
   fr: '<svg viewBox="0 0 3 2" aria-hidden="true"><rect width="1" height="2" fill="#0055a4"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#ef4135"/></svg>',
   en: '<svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0l60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0l60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0v40M0 20h60" stroke="#fff" stroke-width="13"/><path d="M30 0v40M0 20h60" stroke="#c8102e" stroke-width="8"/></svg>',
 };
 
-/* ── TEXTES ─────────────────────────────────────────────────── */
+/* == TEXTES =================================================== */
 const T = {
   fr: {
     lab: 'Nom du Pokémon', ph: 'Écris le nom ici…', ask: 'Qui est ce Pokémon ?', load: 'Chargement…',
@@ -73,7 +73,7 @@ const T = {
   },
 };
 
-/* ── STORAGE ────────────────────────────────────────────────── */
+/* == STORAGE ================================================== */
 const Storage = {
   load() {
     try { return JSON.parse(localStorage.getItem(CONFIG.SAVE_KEY)) || null; }
@@ -85,7 +85,7 @@ const Storage = {
   },
 };
 
-/* ── API : PokéAPI + cache + noms pour l'autocomplétion ─────── */
+/* == API : PokéAPI + cache + noms pour l'autocomplétion ======= */
 const Api = (() => {
   const cache = new Map();
 
@@ -136,7 +136,7 @@ const Api = (() => {
   return { loadPokemon, loadNames };
 })();
 
-/* ── SONS ───────────────────────────────────────────────────── */
+/* == SONS ===================================================== */
 const Sfx = (() => {
   let actx = null, muted = false, vol = 1;   /* vol = curseur de volume, 0 à 1 */
   const buffers = {};
@@ -219,10 +219,10 @@ const Sfx = (() => {
   };
 })();
 
-/* ── DOM ────────────────────────────────────────────────────── */
+/* == DOM ====================================================== */
 const $ = (id) => document.getElementById(id);
 
-/* ── JEU ────────────────────────────────────────────────────── */
+/* == JEU ====================================================== */
 const Game = (() => {
   /* État */
   let current = null, nextPromise = null, lang = 'fr';
@@ -257,7 +257,7 @@ const Game = (() => {
     $('hint-cost').textContent = hintStep >= hintCount() ? '—' : t().hintStep(hintLen(hintStep + 1));
   };
 
-  /* ── Sauvegarde ── */
+  /* == Sauvegarde == */
   function persist() {
     Storage.save({
       level, xp, correct: ok, wrong: ko, streak,
@@ -281,7 +281,7 @@ const Game = (() => {
     if (s.muted) Sfx.setMuted(true);
   }
 
-  /* ── Affichage ── */
+  /* == Affichage == */
   /* « idle » = message d'attente (« Qui est ce Pokémon ? ») : le CSS le masque sur mobile */
   function banner(kind, icon, key, extra = '') {
     bannerState = [kind, icon, key, extra];
@@ -363,7 +363,7 @@ const Game = (() => {
     $('guess-input').disabled = !on;
   }
 
-  /* ── Suggestions ── */
+  /* == Suggestions == */
   function closeSugg() {
     $('sugg').hidden = true;
     $('guess-input').setAttribute('aria-expanded', 'false');
@@ -389,7 +389,7 @@ const Game = (() => {
     $('guess-input').setAttribute('aria-activedescendant', `opt${sel}`);
   }
 
-  /* ── XP / niveau ── */
+  /* == XP / niveau == */
   function addXP() {
     xp++;
     if (xp >= CONFIG.LEVEL_THRESHOLD) { xp = 0; level++; pendingLevelUp = true; }   /* le popup s'affiche après le cri, dans endRound */
@@ -413,7 +413,7 @@ const Game = (() => {
     if (revealed) $('btn-skip').focus({ preventScroll: true });
   }
 
-  /* ── MODE DÉFI ── */
+  /* == MODE DÉFI == */
   function renderHud() {
     const max = CONFIG.CHALLENGE.LIVES, lives = Math.max(0, challenge.lives);
     $('hearts').textContent = '❤️'.repeat(lives) + '🖤'.repeat(max - lives);
@@ -500,7 +500,7 @@ const Game = (() => {
 
   function toggleChallenge() { challenge.on ? quitChallenge() : startChallenge(); }
 
-  /* ── Fin de manche ── */
+  /* == Fin de manche == */
   function endRound(correct) {
     stopTimer();
     revealed = true;
@@ -518,7 +518,7 @@ const Game = (() => {
     if (challenge.on) afterChallengeRound(correct, cryDone);
   }
 
-  /* ── Nouveau Pokémon ── */
+  /* == Nouveau Pokémon == */
   async function newPokemon() {
     if (loading) return;
     loading = true;
@@ -569,7 +569,7 @@ const Game = (() => {
     nextPromise = Api.loadPokemon(randomId()).catch(() => null);
   }
 
-  /* ── Actions ── */
+  /* == Actions == */
   function check() {
     if (!current || revealed) return;
     const input = $('guess-input'), guess = input.value.trim();
@@ -633,7 +633,7 @@ const Game = (() => {
     persist();
   }
 
-  /* ── Init ── */
+  /* == Init == */
   async function init() {
     loadSave();
     renderTexts();
@@ -701,7 +701,7 @@ const Game = (() => {
   return { newPokemon, check, reveal, hint };
 })();
 
-/* ── ADAPTATION À LA FENÊTRE (desktop) ──────────────────────────
+/* == ADAPTATION À LA FENÊTRE (desktop) ==========================
    La console est dessinée à 1100px de large (voir .dex dans le CSS).
    On calcule un ratio selon la taille de la fenêtre et on l'applique
    via la variable CSS --s. Sur mobile (≤ 820px) : pas de scale. */
